@@ -13,9 +13,7 @@ import com.thewinterframework.configurate.serializer.provider.ConfigurateSeriali
 import com.thewinterframework.plugin.DataFolder;
 import com.thewinterframework.plugin.WinterPlugin;
 import com.thewinterframework.plugin.module.PluginModule;
-import com.thewinterframework.processor.clazz.ClassWireProcessor;
-import com.thewinterframework.processor.module.ProcessorModule;
-import com.thewinterframework.processor.wire.ClassListWire;
+import com.thewinterframework.processor.wire.WiredClasses;
 import io.leangen.geantyref.GenericTypeReflector;
 import java.io.IOException;
 import java.lang.reflect.Type;
@@ -28,7 +26,7 @@ import org.spongepowered.configurate.serialize.TypeSerializerCollection;
 
 /** A module that provides support for Configurate serializers using the new Wire system. */
 @SyncLoading
-public class ConfigurateModule implements ProcessorModule {
+public class ConfigurateModule implements PluginModule {
 
     private final @NotNull ConfigurateSerializersRegistry registry = new ConfigurateSerializersRegistry();
 
@@ -51,13 +49,7 @@ public class ConfigurateModule implements ProcessorModule {
         final var start = System.currentTimeMillis();
 
         try {
-            final var serializerWireClass = Class.forName(
-                    ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializer.class),
-                    true,
-                    plugin.getClass().getClassLoader());
-            final var serializerWire = (ClassListWire) serializerWireClass.getConstructors()[0].newInstance();
-
-            for (final var discoveredSerializer : serializerWire.getWiredClasses()) {
+            for (final var discoveredSerializer : WiredClasses.load(plugin, ConfigurateSerializer.class)) {
                 final var instance =
                         discoveredSerializer.getDeclaredConstructor().newInstance();
                 registry.registerSerializer(
@@ -65,13 +57,7 @@ public class ConfigurateModule implements ProcessorModule {
                         (TypeSerializer<?>) instance);
             }
 
-            final var providerWireClass = Class.forName(
-                    ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializerProvider.class),
-                    true,
-                    plugin.getClass().getClassLoader());
-            final var providerWire = (ClassListWire) providerWireClass.getConstructors()[0].newInstance();
-
-            for (final var provider : providerWire.getWiredClasses()) {
+            for (final var provider : WiredClasses.load(plugin, ConfigurateSerializerProvider.class)) {
                 final var instance = provider.getDeclaredConstructor().newInstance();
                 for (final var method : provider.getDeclaredMethods()) {
                     if (method.isAnnotationPresent(ConfigurateSerializer.class)) {

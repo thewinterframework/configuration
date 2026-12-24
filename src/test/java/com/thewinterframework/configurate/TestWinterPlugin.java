@@ -1,9 +1,9 @@
 package com.thewinterframework.configurate;
 
-import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
 import com.google.inject.Stage;
+import com.thewinterframework.component.ComponentInjector;
 import com.thewinterframework.expression.ExpressionResolver;
 import com.thewinterframework.expression.JexlExpressionResolver;
 import com.thewinterframework.plugin.DataFolder;
@@ -39,7 +39,7 @@ public abstract class TestWinterPlugin implements WinterPlugin {
             binder.bind(Path.class).annotatedWith(DataFolder.class).toInstance(folder);
         });
         guiceModules.addAll(modules.asGuiceModules());
-        injector = Guice.createInjector(Stage.PRODUCTION, guiceModules);
+        injector = ComponentInjector.create(this, Stage.PRODUCTION, guiceModules);
         return modules.injectModules() && modules.enableModules();
     }
 

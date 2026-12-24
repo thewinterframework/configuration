@@ -1,45 +1,43 @@
+import com.vanniktech.maven.publish.JavaLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
+
 plugins {
     `java-library`
-    `maven-publish`
-    id("io.deepmedia.tools.deployer")
+    id("com.vanniktech.maven.publish")
 }
 
-deployer {
+mavenPublishing {
+    // The Java conventions already add the Javadoc and sources JARs to the component.
+    configure(JavaLibrary(javadocJar = JavadocJar.None(), sourcesJar = SourcesJar.Sources()))
+
+    // Uploads and validates only: a release cannot be changed, so a person publishes it in the Central Portal.
+    publishToMavenCentral(automaticRelease = false)
     // Credentials come from the user's Gradle home or the environment.
-    signing {
-        key.set(secret("winterSigningKey"))
-        password.set(secret("winterSigningPassphrase"))
-    }
+    signAllPublications()
 
-    content {
-        component {
-            fromJava()
-        }
-    }
+    coordinates(project.group.toString(), project.name, project.version.toString())
 
-    projectInfo {
+    pom {
+        name.set(project.name)
         description.set("The framework to make plugin creation easier than ever.")
         url.set("https://github.com/thewinterframework/configuration")
-        license(MIT)
-
-        groupId.set(project.group.toString())
-        artifactId.set(project.name)
-        scm.fromGithub("thewinterframework", "configuration")
-        developer("Diego Cardenas", "diego.cardenas.v06@gmail.com")
-    }
-
-    centralPortalSpec {
-        signing.key.set(secret("winterSigningKey"))
-        signing.password.set(secret("winterSigningPassphrase"))
-        auth.user.set(secret("winterRepositoryUsername"))
-        auth.password.set(secret("winterRepositoryPassword"))
-    }
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            from(components["java"])
+        licenses {
+            license {
+                name.set("MIT")
+                url.set("https://opensource.org/licenses/MIT")
+            }
+        }
+        developers {
+            developer {
+                name.set("Diego Cardenas")
+                email.set("diego.cardenas.v06@gmail.com")
+            }
+        }
+        scm {
+            url.set("https://github.com/thewinterframework/configuration")
+            connection.set("scm:git:git://github.com/thewinterframework/configuration.git")
+            developerConnection.set("scm:git:ssh://git@github.com/thewinterframework/configuration.git")
         }
     }
 }

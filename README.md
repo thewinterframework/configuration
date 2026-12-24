@@ -1,8 +1,8 @@
 # Winter Configuration
 
-Part of [The Winter Framework](https://github.com/thewinterframework/winter/tree/4.0.0). For Winter 3, use the [`master` branch](https://github.com/thewinterframework/configuration/tree/master).
+Part of [The Winter Framework](https://github.com/thewinterframework/winter/tree/4.0.0). For Winter 3, use [Configuration `3.0.0`](https://github.com/thewinterframework/configuration/tree/a8f29b496b).
 
-Configuration `4.0.0` integrates Configurate `4.2.0` with Winter `4.0.0` on Java 21. Both are in development; the latest release is `3.0.0`. It provides typed YAML containers, serializers, configurable Adventure feedback, environment variable expansion, and Winter reload callbacks.
+Configuration `4.0.0` integrates Configurate `4.2.0` with Winter `4.0.0` on Java 21. It provides typed YAML containers, serializers, configurable Adventure feedback, environment variable expansion, and Winter reload callbacks.
 
 ## Installation
 
@@ -115,4 +115,4 @@ public final class Settings {
 
 ## Build
 
-Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout of its `4.0.0` branch. Shared build settings live in `build-logic`, and versions in `gradle/libs.versions.toml`. Tests cover environment expansion, saving, validation, feedback, and compiled plugins that start, reload and stop.
+Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. Add `--include-build ../winter` to build against a sibling checkout of Winter. Shared build settings live in `build-logic`, and versions in `gradle/libs.versions.toml`. Tests cover environment expansion, saving, validation, feedback, and compiled plugins that start, reload and stop.

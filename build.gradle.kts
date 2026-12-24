@@ -3,10 +3,6 @@ plugins {
     id("winter.publish-conventions")
 }
 
-repositories {
-    mavenLocal()
-}
-
 dependencies {
     // Core
     compileOnlyApi(libs.winter.core)

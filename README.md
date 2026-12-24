@@ -1,5 +1,7 @@
 # Winter Configuration
 
+Part of [The Winter Framework](https://github.com/thewinterframework/winter/tree/4.0.0). For Winter 3, use the [`master` branch](https://github.com/thewinterframework/configuration/tree/master).
+
 Configuration `4.0.0` integrates Configurate `4.2.0` with Winter `4.0.0` on Java 21. Both are in development; the latest release is `3.0.0`. It provides typed YAML containers, serializers, configurable Adventure feedback, environment variable expansion, and Winter reload callbacks.
 
 ## Installation
@@ -22,7 +24,35 @@ Package or load the runtime dependencies with the plugin. Keep module-specific W
 
 ## Typed configuration and reload
 
-Annotate a public Configurate-mapped class with `@Configurate("settings")` and inject `Container<Settings>`. The processor generates a singleton provider for `settings.yml`; include its default resource in the plugin JAR. Custom serializers use `@ConfigurateSerializer`, and serializer factory classes use `@ConfigurateSerializerProvider`.
+Annotate a public Configurate-mapped class with `@Configurate("settings")` and inject `Container<Settings>`. Call `get()` each time you need a value, so you always read the current one.
+
+```java
+@ConfigSerializable
+@Configurate("settings")
+public final class Settings {
+    private int maxHomes = 3;
+
+    public int maxHomes() {
+        return maxHomes;
+    }
+}
+
+@Component
+public final class HomeService {
+    private final Container<Settings> settings;
+
+    @Inject
+    public HomeService(final Container<Settings> settings) {
+        this.settings = settings;
+    }
+
+    public boolean canCreate(final int homes) {
+        return homes < settings.get().maxHomes();
+    }
+}
+```
+
+The processor generates a singleton provider for `settings.yml`; include its default resource in the plugin JAR. Custom serializers use `@ConfigurateSerializer`, and serializer factory classes use `@ConfigurateSerializerProvider`.
 
 Expressions such as `@RequiresExpr("settings.enabled()")` use the file name as their variable and always read the current value. Characters that a variable cannot have become underscores: `my-settings.yml` is `my_settings`. Two classes cannot use the same file.
 
@@ -53,4 +83,4 @@ String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VAR
 
 ## Build
 
-Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout. Tests cover environment expansion, saving, feedback, and compiled plugins that start, reload and stop.
+Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout of its `4.0.0` branch. Shared build settings live in `build-logic`, and versions in `gradle/libs.versions.toml`. Tests cover environment expansion, saving, feedback, and compiled plugins that start, reload and stop.

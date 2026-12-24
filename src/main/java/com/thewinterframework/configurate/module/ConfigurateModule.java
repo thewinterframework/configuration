@@ -101,7 +101,7 @@ public class ConfigurateModule implements PluginModule {
             final var fileName = langFileName;
             final ConfigurationReloads.Preparation load = () -> {
                 final var feedbackNode = Container.loadNode(
-                        plugin.getClass(),
+                        plugin.getBootClass(),
                         plugin.getSLF4JLogger(),
                         path,
                         fileName,
@@ -137,7 +137,7 @@ public class ConfigurateModule implements PluginModule {
             return true;
         }
 
-        try (final var rsc = plugin.getClass().getClassLoader().getResourceAsStream(name)) {
+        try (final var rsc = plugin.getBootClass().getClassLoader().getResourceAsStream(name)) {
             return rsc != null;
         } catch (final IOException e) {
             throw new RuntimeException("Failed to check if resource exists in class loader", e);

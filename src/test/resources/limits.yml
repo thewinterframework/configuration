@@ -1,0 +1,4 @@
+max-homes: 3
+tiers:
+  vip:
+    homes: 5

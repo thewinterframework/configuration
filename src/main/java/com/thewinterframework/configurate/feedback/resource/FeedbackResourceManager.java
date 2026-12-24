@@ -40,7 +40,8 @@ public class FeedbackResourceManager {
             final @NotNull WinterPlugin plugin, final @NotNull ConfigurationNode node) {
         messages.put(
                 plugin.namespace(),
-                new Messages(new FeedbackNodeProvider(node), plugin.getClass().getClassLoader()));
+                new Messages(
+                        new FeedbackNodeProvider(node), plugin.getBootClass().getClassLoader()));
         return this;
     }
 

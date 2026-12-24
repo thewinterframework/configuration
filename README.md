@@ -66,6 +66,37 @@ Use `Feedback.path("feature.message").send(audience, resolvers)` for configured 
 
 String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VARIABLE}` references. Expansion occurs during load and reload without parsing substituted values as YAML. Missing variables without a fallback fail the load. Saving preserves the original references unless the corresponding value is explicitly changed.
 
+## Validation
+
+A file with an invalid value does not load, and a reload or `Container.update` with one changes nothing. The error names the key. Annotate the fields of the configuration class:
+
+```java
+@ConfigSerializable
+@Configurate("settings")
+public final class Settings {
+    @Between(min = 1, max = 50)
+    private int maxHomes = 3;
+
+    @Required
+    private String world;
+
+    @Matches(value = "[a-z_]+", failureMessage = "%s is not a valid name")
+    private String defaultHome = "home";
+
+    private int minPlayers = 1;
+    private int maxPlayers = 10;
+
+    @PostProcess
+    private void checkPlayers() throws SerializationException {
+        if (minPlayers > maxPlayers) {
+            throw new SerializationException("min-players is higher than max-players");
+        }
+    }
+}
+```
+
+`@Between` is part of this addon and checks numbers, including those of nested classes and records. `@Required`, `@Matches`, and `@PostProcess` come from Configurate. Loading stops at the first problem in each file. Keys that are missing from the file keep their default value, which is not checked against `@Between`.
+
 ## Migration from 3.x
 
 - Upgrade Winter and its annotation processor to `4.0.0`; Configuration `4.0.0` does not work with Winter 3.
@@ -73,6 +104,7 @@ String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VAR
 - `Feedback.path` no longer returns the message of another plugin when the calling plugin has its own.
 - Two `@Configurate` classes for one file are now a compile error. Winter used to ignore one of them.
 - Rebuild plugins so that their expressions follow reloads.
+- `Container.update` returns `false` when the result would not load again, instead of saving it.
 
 ## Migration from 2.x
 
@@ -83,4 +115,4 @@ String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VAR
 
 ## Build
 
-Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout of its `4.0.0` branch. Shared build settings live in `build-logic`, and versions in `gradle/libs.versions.toml`. Tests cover environment expansion, saving, feedback, and compiled plugins that start, reload and stop.
+Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout of its `4.0.0` branch. Shared build settings live in `build-logic`, and versions in `gradle/libs.versions.toml`. Tests cover environment expansion, saving, validation, feedback, and compiled plugins that start, reload and stop.

@@ -1,5 +1,7 @@
 package com.thewinterframework.configurate;
 
+import com.thewinterframework.configurate.validation.Between;
+import com.thewinterframework.configurate.validation.BetweenConstraint;
 import io.leangen.geantyref.TypeToken;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.ConfigurationOptions;
+import org.spongepowered.configurate.objectmapping.ObjectMapper;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
@@ -29,6 +32,10 @@ import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
  * @param <C> the type of the configuration object
  */
 public final class Container<C> {
+    private static final @NotNull ObjectMapper.Factory OBJECT_MAPPERS = ObjectMapper.factoryBuilder()
+            .addConstraint(Between.class, Number.class, BetweenConstraint::create)
+            .build();
+
     private final @NotNull AtomicReference<C> config;
     private final @NotNull YamlConfigurationLoader loader;
     private final @NotNull ConfigurationNode node;
@@ -108,7 +115,7 @@ public final class Container<C> {
 
     /**
      * Updates the configuration object using the provided updater function and saves the values that changed. The new
-     * configuration becomes current only once it has been saved.
+     * configuration becomes current only once it has been saved, and it is not saved if it would not load again.
      *
      * @param updater the function to apply to the current config
      * @return {@code true} if the update and save were successful, {@code false} otherwise
@@ -121,6 +128,8 @@ public final class Container<C> {
             final var updatedNode = node.copy();
             updatedNode.set(typeToken, newConfig);
             EnvironmentVariables.preserveExpressions(node, previousNode, updatedNode);
+            // Fails here instead of saving a file that would not load again.
+            deserialize(updatedNode, typeToken);
             write(updatedNode, previousNode);
             config.set(newConfig);
             return true;
@@ -277,6 +286,9 @@ public final class Container<C> {
     private static @NotNull YamlConfigurationLoader loader(
             final @NotNull Path configPath, final @NotNull UnaryOperator<ConfigurationOptions> options) {
         return YamlConfigurationLoader.builder()
+                // Applied first, so that a custom serializer of the plugin takes precedence.
+                .defaultOptions(
+                        defaults -> defaults.serializers(builder -> builder.registerAnnotatedObjects(OBJECT_MAPPERS)))
                 .defaultOptions(options)
                 .nodeStyle(NodeStyle.BLOCK)
                 .path(configPath)

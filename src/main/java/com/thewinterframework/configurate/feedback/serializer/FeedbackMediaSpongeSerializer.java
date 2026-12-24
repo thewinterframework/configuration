@@ -8,29 +8,28 @@ import com.thewinterframework.configurate.feedback.media.impl.ChatMedia;
 import com.thewinterframework.configurate.feedback.media.impl.SoundMedia;
 import com.thewinterframework.configurate.feedback.media.impl.TitleMedia;
 import com.thewinterframework.configurate.serializer.ConfigurateSerializer;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.lang.reflect.Type;
+import java.util.List;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
-import java.lang.reflect.Type;
-import java.util.EnumMap;
-
 @ConfigurateSerializer
 public class FeedbackMediaSpongeSerializer implements TypeSerializer<FeedbackMedia> {
 
-    private final static EnumMap<MediaType, TypeSerializer<FeedbackMedia>> CHILD_SERIALIZERS = new EnumMap<>(MediaType.class);
-
-    static  {
-        CHILD_SERIALIZERS.put(MediaType.CHAT, new ChatMedia.ChatMediaSerializer());
-        CHILD_SERIALIZERS.put(MediaType.BOSSBAR, new BossBarMedia.BossBarMediaSerializer());
-        CHILD_SERIALIZERS.put(MediaType.ACTIONBAR, new ActionBarMedia.ActionBarMediaSerializer());
-        CHILD_SERIALIZERS.put(MediaType.TITLE, new TitleMedia.TitleMediaSerializer());
-        CHILD_SERIALIZERS.put(MediaType.SOUND, new SoundMedia.SoundMediaSerializer());
-    }
+    private static final @NotNull Map<MediaType, TypeSerializer<FeedbackMedia>> CHILD_SERIALIZERS = Map.of(
+            MediaType.CHAT, new ChatMedia.ChatMediaSerializer(),
+            MediaType.BOSSBAR, new BossBarMedia.BossBarMediaSerializer(),
+            MediaType.ACTIONBAR, new ActionBarMedia.ActionBarMediaSerializer(),
+            MediaType.TITLE, new TitleMedia.TitleMediaSerializer(),
+            MediaType.SOUND, new SoundMedia.SoundMediaSerializer());
 
     @Override
-    public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) throws SerializationException {
+    public @NotNull FeedbackMedia deserialize(final @NotNull Type type, final @NotNull ConfigurationNode node)
+            throws SerializationException {
         final var typeNode = node.node("type");
         if (typeNode.empty() || typeNode.virtual()) {
             if (node.isList()) {
@@ -50,14 +49,17 @@ public class FeedbackMediaSpongeSerializer implements TypeSerializer<FeedbackMed
     }
 
     @Override
-    public void serialize(final Type type, @Nullable final FeedbackMedia obj, final ConfigurationNode node) throws SerializationException {
+    public void serialize(
+            final @NotNull Type type, @Nullable final FeedbackMedia obj, final @NotNull ConfigurationNode node)
+            throws SerializationException {
         if (obj == null) {
             return;
         }
 
         final var mediaType = obj.type();
         final var parent = node.parent();
-        if (obj instanceof ChatMedia(java.util.List<String> messages) && (parent == null || !parent.isList())) { // simple format - node: "message"
+        if (obj instanceof ChatMedia(List<String> messages)
+                && (parent == null || !parent.isList())) { // simple format - node: "message"
             if (messages.size() == 1) {
                 node.set(messages.get(0));
                 return;

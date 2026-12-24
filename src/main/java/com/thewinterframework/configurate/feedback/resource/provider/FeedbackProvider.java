@@ -1,12 +1,10 @@
 package com.thewinterframework.configurate.feedback.resource.provider;
 
 import com.thewinterframework.configurate.feedback.Feedback;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
-
-/**
- * Represents a provider for {@link Feedback}.
- */
+/** Represents a provider for {@link Feedback}. */
 public interface FeedbackProvider {
 
     /**
@@ -16,6 +14,5 @@ public interface FeedbackProvider {
      * @return the feedback with the specified key, or {@code null} if not found
      */
     @Nullable
-    Feedback getFeedback(String key) throws Exception;
-
+    Feedback getFeedback(@NotNull String key) throws Exception;
 }

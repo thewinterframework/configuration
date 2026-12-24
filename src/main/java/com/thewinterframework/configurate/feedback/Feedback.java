@@ -3,17 +3,14 @@ package com.thewinterframework.configurate.feedback;
 import com.thewinterframework.component.ComponentJoiner;
 import com.thewinterframework.configurate.feedback.resource.FeedbackResourceManager;
 import com.thewinterframework.plugin.WinterPlugin;
+import java.util.List;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 
-import java.util.List;
-
-/**
- * Represents a feedback type that can be sent to an {@link Audience}.
- */
+/** Represents a feedback type that can be sent to an {@link Audience}. */
 @ConfigSerializable
 public interface Feedback {
 
@@ -23,7 +20,7 @@ public interface Feedback {
      * @param audience the audience to send the feedback to
      * @param resolver the tag resolvers to use
      */
-    void send(Audience audience, TagResolver... resolver);
+    void send(@NotNull Audience audience, TagResolver @NotNull ... resolver);
 
     /**
      * Converts the feedback to a component.
@@ -32,7 +29,7 @@ public interface Feedback {
      * @return the component representation of the feedback
      * @throws IllegalStateException if the feedback cannot be converted to a component
      */
-    default @NotNull Component asComponent(final TagResolver... resolver) throws IllegalStateException {
+    default @NotNull Component asComponent(final TagResolver @NotNull ... resolver) throws IllegalStateException {
         return ComponentJoiner.newLine(this.asComponents(resolver));
     }
 
@@ -43,7 +40,8 @@ public interface Feedback {
      * @return the list of component representation of the feedback
      * @throws IllegalStateException if the feedback cannot be converted to components
      */
-    @NotNull List<Component> asComponents(TagResolver... resolver) throws IllegalStateException;
+    @NotNull
+    List<Component> asComponents(TagResolver @NotNull ... resolver) throws IllegalStateException;
 
     /**
      * Creates a feedback that sends a component message to the audience.
@@ -51,16 +49,17 @@ public interface Feedback {
      * @param message the message to send
      * @return the created feedback
      */
-    static Feedback plain(final Component message) {
+    static @NotNull Feedback plain(final @NotNull Component message) {
         return new Feedback() {
 
             @Override
-            public void send(final Audience audience, final TagResolver... resolver) {
+            public void send(final @NotNull Audience audience, final TagResolver @NotNull ... resolver) {
                 audience.sendMessage(message);
             }
 
             @Override
-            public @NotNull List<Component> asComponents(final TagResolver... resolver) throws IllegalStateException {
+            public @NotNull List<Component> asComponents(final TagResolver @NotNull ... resolver)
+                    throws IllegalStateException {
                 return List.of(message);
             }
         };
@@ -72,7 +71,7 @@ public interface Feedback {
      * @param message the message to send
      * @return the created feedback
      */
-    static Feedback plain(final String message) {
+    static @NotNull Feedback plain(final @NotNull String message) {
         return plain(Component.text(message));
     }
 
@@ -83,7 +82,7 @@ public interface Feedback {
      * @param path the path to get the feedback from
      * @return the feedback, or one that shows the path if the plugin does not have it
      */
-    static Feedback path(final WinterPlugin plugin, final String path) {
+    static @NotNull Feedback path(final @NotNull WinterPlugin plugin, final @NotNull String path) {
         return FeedbackResourceManager.instance().getFeedback(plugin, path);
     }
 
@@ -94,8 +93,7 @@ public interface Feedback {
      * @param path the path to get the feedback from
      * @return the feedback, or one that shows the path if no plugin has it
      */
-    static Feedback path(final String path) {
+    static @NotNull Feedback path(final @NotNull String path) {
         return FeedbackResourceManager.instance().getFeedback(path);
     }
-
 }

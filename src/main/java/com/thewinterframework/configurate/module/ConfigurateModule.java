@@ -12,57 +12,63 @@ import com.thewinterframework.configurate.serializer.ConfigurateSerializersRegis
 import com.thewinterframework.configurate.serializer.provider.ConfigurateSerializerProvider;
 import com.thewinterframework.plugin.DataFolder;
 import com.thewinterframework.plugin.WinterPlugin;
+import com.thewinterframework.plugin.module.PluginModule;
 import com.thewinterframework.processor.clazz.ClassWireProcessor;
 import com.thewinterframework.processor.module.ProcessorModule;
 import com.thewinterframework.processor.wire.ClassListWire;
-import com.thewinterframework.plugin.module.PluginModule;
 import io.leangen.geantyref.GenericTypeReflector;
-import org.jetbrains.annotations.NotNull;
-import org.spongepowered.configurate.serialize.TypeSerializer;
-import org.spongepowered.configurate.serialize.TypeSerializerCollection;
-
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.spongepowered.configurate.serialize.TypeSerializer;
+import org.spongepowered.configurate.serialize.TypeSerializerCollection;
 
-/**
- * A module that provides support for Configurate serializers using the new Wire system.
- */
+/** A module that provides support for Configurate serializers using the new Wire system. */
 @SyncLoading
 public class ConfigurateModule implements ProcessorModule {
 
-    private final ConfigurateSerializersRegistry registry = new ConfigurateSerializersRegistry();
+    private final @NotNull ConfigurateSerializersRegistry registry = new ConfigurateSerializersRegistry();
 
-    private String langFileName = "lang";
+    private @NotNull String langFileName = "lang";
 
     @Override
-    public List<Class<? extends PluginModule>> depends(final WinterPlugin plugin) {
+    public @NotNull List<Class<? extends PluginModule>> depends(final @NotNull WinterPlugin plugin) {
         return List.of(ComponentModule.class);
     }
 
     @Override
-    public void configure(final Binder binder) {
+    public void configure(final @NotNull Binder binder) {
         binder.bindScope(ConfigurateSerializer.class, Scopes.SINGLETON);
         binder.bindScope(ConfigurateSerializerProvider.class, Scopes.SINGLETON);
         binder.bind(ConfigurateSerializersRegistry.class).toInstance(registry);
     }
 
     @Override
-    public boolean onLoad(final WinterPlugin plugin) {
+    public boolean onLoad(final @NotNull WinterPlugin plugin) {
         final var start = System.currentTimeMillis();
 
         try {
-            final var serializerWireClass = Class.forName(ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializer.class), true, plugin.getClass().getClassLoader());
+            final var serializerWireClass = Class.forName(
+                    ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializer.class),
+                    true,
+                    plugin.getClass().getClassLoader());
             final var serializerWire = (ClassListWire) serializerWireClass.getConstructors()[0].newInstance();
 
             for (final var discoveredSerializer : serializerWire.getWiredClasses()) {
-                final var instance = discoveredSerializer.getDeclaredConstructor().newInstance();
-                registry.registerSerializer(serializedType(discoveredSerializer, discoveredSerializer.getName()), (TypeSerializer<?>) instance);
+                final var instance =
+                        discoveredSerializer.getDeclaredConstructor().newInstance();
+                registry.registerSerializer(
+                        serializedType(discoveredSerializer, discoveredSerializer.getName()),
+                        (TypeSerializer<?>) instance);
             }
 
-            final var providerWireClass = Class.forName(ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializerProvider.class), true, plugin.getClass().getClassLoader());
+            final var providerWireClass = Class.forName(
+                    ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializerProvider.class),
+                    true,
+                    plugin.getClass().getClassLoader());
             final var providerWire = (ClassListWire) providerWireClass.getConstructors()[0].newInstance();
 
             for (final var provider : providerWire.getWiredClasses()) {
@@ -73,7 +79,8 @@ public class ConfigurateModule implements ProcessorModule {
                         final var returnType = method.getReturnType();
                         if (TypeSerializer.class.isAssignableFrom(returnType)) {
                             final var serializer = (TypeSerializer<?>) method.invoke(instance);
-                            this.registry.registerSerializer(serializedType(method.getGenericReturnType(), method.toString()), serializer);
+                            this.registry.registerSerializer(
+                                    serializedType(method.getGenericReturnType(), method.toString()), serializer);
                         } else if (TypeSerializerCollection.class.isAssignableFrom(returnType)) {
                             this.registry.registerCollection((TypeSerializerCollection) method.invoke(instance));
                         }
@@ -89,16 +96,18 @@ public class ConfigurateModule implements ProcessorModule {
         return true;
     }
 
-    private static Type serializedType(final Type serializer, final String source) {
-        final var type = GenericTypeReflector.getTypeParameter(serializer, TypeSerializer.class.getTypeParameters()[0]);
+    private static @NotNull Type serializedType(final @NotNull Type serializer, final @NotNull String source) {
+        final var type = GenericTypeReflector.getTypeParameter(
+                serializer, TypeSerializer.class.getTypeParameters()[0]);
         if (type == null) {
-            throw new IllegalArgumentException("Declare the type that " + source + " serializes, as in TypeSerializer<Duration>");
+            throw new IllegalArgumentException(
+                    "Declare the type that " + source + " serializes, as in TypeSerializer<Duration>");
         }
         return type;
     }
 
     @Override
-    public boolean onEnable(final WinterPlugin plugin) {
+    public boolean onEnable(final @NotNull WinterPlugin plugin) {
         final var path = plugin.getInjector().getInstance(Key.get(Path.class, DataFolder.class));
         final var reloads = plugin.getInjector().getInstance(ConfigurationReloads.class);
 
@@ -110,8 +119,7 @@ public class ConfigurateModule implements ProcessorModule {
                         plugin.getSLF4JLogger(),
                         path,
                         fileName,
-                        options -> options.serializers(builder -> builder.registerAll(registry.getSerializers()))
-                );
+                        options -> options.serializers(builder -> builder.registerAll(registry.getSerializers())));
                 return () -> FeedbackResourceManager.instance().registerProvider(plugin, feedbackNode);
             };
 
@@ -128,16 +136,17 @@ public class ConfigurateModule implements ProcessorModule {
     }
 
     @Override
-    public boolean onDisable(final WinterPlugin plugin) {
+    public boolean onDisable(final @NotNull WinterPlugin plugin) {
         FeedbackResourceManager.instance().unregisterProvider(plugin);
         return true;
     }
 
-    public void setLangFileName(final String langFileName) {
+    public void setLangFileName(final @NotNull String langFileName) {
         this.langFileName = langFileName;
     }
 
-    private boolean existsInClassLoader(final WinterPlugin plugin, final Path path, final String name) {
+    private boolean existsInClassLoader(
+            final @NotNull WinterPlugin plugin, final @NotNull Path path, final @NotNull String name) {
         if (Files.exists(path)) {
             return true;
         }

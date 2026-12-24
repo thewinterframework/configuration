@@ -3,6 +3,9 @@ package com.thewinterframework.configurate.feedback.media.impl;
 import com.thewinterframework.component.ComponentUtils;
 import com.thewinterframework.configurate.feedback.media.FeedbackMedia;
 import com.thewinterframework.configurate.feedback.media.MediaType;
+import java.lang.reflect.Type;
+import java.util.List;
+import java.util.Locale;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -12,34 +15,31 @@ import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
-import java.lang.reflect.Type;
-import java.util.Locale;
-import java.util.List;
-
-public record ChatMedia(List<String> messages) implements FeedbackMedia {
-    public ChatMedia(final String message) {
+public record ChatMedia(@NotNull List<String> messages) implements FeedbackMedia {
+    public ChatMedia(final @NotNull String message) {
         this(List.of(message));
     }
 
     @Override
-    public void sendMedia(final Audience audience, final TagResolver... resolvers) {
+    public void sendMedia(final @NotNull Audience audience, final TagResolver @NotNull ... resolvers) {
         messages.forEach(message -> audience.sendMessage(ComponentUtils.miniMessage(message, true, resolvers)));
     }
 
-    public List<Component> messages(final TagResolver... resolvers) {
+    public @NotNull List<Component> messages(final TagResolver @NotNull ... resolvers) {
         return messages.stream()
-            .map(msg -> ComponentUtils.miniMessage(msg, true, resolvers))
-            .toList();
+                .map(msg -> ComponentUtils.miniMessage(msg, true, resolvers))
+                .toList();
     }
 
     @Override
-    public MediaType type() {
+    public @NotNull MediaType type() {
         return MediaType.CHAT;
     }
 
     public static class ChatMediaSerializer implements TypeSerializer<FeedbackMedia> {
         @Override
-        public FeedbackMedia deserialize(@NotNull final Type type, final ConfigurationNode node) throws SerializationException {
+        public @NotNull FeedbackMedia deserialize(@NotNull final Type type, final @NotNull ConfigurationNode node)
+                throws SerializationException {
             final var msgNode = node.node("message");
             if (msgNode.isList()) {
                 return new ChatMedia(msgNode.getList(String.class));
@@ -49,7 +49,9 @@ public record ChatMedia(List<String> messages) implements FeedbackMedia {
         }
 
         @Override
-        public void serialize(final Type type, @Nullable final FeedbackMedia obj, final ConfigurationNode node) throws SerializationException {
+        public void serialize(
+                final @NotNull Type type, @Nullable final FeedbackMedia obj, final @NotNull ConfigurationNode node)
+                throws SerializationException {
             if (!(obj instanceof ChatMedia(List<String> messages1))) {
                 throw new SerializationException("Invalid media type");
             }

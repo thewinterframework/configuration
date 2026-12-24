@@ -53,4 +53,4 @@ String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VAR
 
 ## Build
 
-Run `./gradlew clean build` with JDK 21 (`gradlew.bat` on Windows). While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout. Tests cover environment expansion, saving, feedback, and compiled plugins that start, reload and stop.
+Run `./gradlew spotlessApply build` with JDK 21 (`gradlew.bat` on Windows). The build fails if code is not formatted with Palantir Java Format. While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout. Tests cover environment expansion, saving, feedback, and compiled plugins that start, reload and stop.

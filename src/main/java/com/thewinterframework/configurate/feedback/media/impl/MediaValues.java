@@ -7,8 +7,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 /** Reads the values of a media with errors that name the path. */
 final class MediaValues {
 
-    private MediaValues() {
-    }
+    private MediaValues() {}
 
     static @NotNull String required(final @NotNull ConfigurationNode node, final @NotNull String key)
             throws SerializationException {

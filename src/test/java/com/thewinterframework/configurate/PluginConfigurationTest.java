@@ -1,15 +1,13 @@
 package com.thewinterframework.configurate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.thewinterframework.configurate.feedback.Feedback;
 import com.thewinterframework.service.ReloadServiceManager;
-import net.kyori.adventure.text.TextComponent;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaFileObject;
-import javax.tools.ToolProvider;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -17,15 +15,21 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
+import javax.tools.ToolProvider;
+import net.kyori.adventure.text.TextComponent;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Compiles plugins with the real processors and runs them. */
 class PluginConfigurationTest {
 
-    private static final String SETTINGS = config("Settings", "settings");
-    private static final String MENUS = config("Menus", "my-menus.yml");
-    private static final String READER = """
+    private static final @NotNull String SETTINGS = config("Settings", "settings");
+    private static final @NotNull String MENUS = config("Menus", "my-menus.yml");
+    private static final @NotNull String READER = """
             @com.thewinterframework.component.annotation.Component
             public class AReader {
               private final com.thewinterframework.configurate.Container<Settings> settings;
@@ -38,10 +42,11 @@ class PluginConfigurationTest {
             """;
 
     @TempDir
+    @NotNull
     Path directory;
 
-    private final List<TestWinterPlugin> plugins = new ArrayList<>();
-    private final List<URLClassLoader> loaders = new ArrayList<>();
+    private final @NotNull List<TestWinterPlugin> plugins = new ArrayList<>();
+    private final @NotNull List<URLClassLoader> loaders = new ArrayList<>();
 
     @AfterEach
     void stopPlugins() throws Exception {
@@ -117,8 +122,8 @@ class PluginConfigurationTest {
 
     @Test
     void twoConfigurationsForOneFileFailToCompile() {
-        final var failure = assertThrows(AssertionError.class,
-                () -> start("shop", "Hi", SETTINGS, config("Other", "settings.yml")));
+        final var failure = assertThrows(
+                AssertionError.class, () -> start("shop", "Hi", SETTINGS, config("Other", "settings.yml")));
 
         assertTrue(failure.getMessage().contains("@Configurate files must be different"), failure.getMessage());
     }
@@ -145,26 +150,27 @@ class PluginConfigurationTest {
         assertNotNull(registry.getSerializers().get(StringBuilder.class));
     }
 
-    private static com.thewinterframework.service.decorator.lifecycle.LifeCycleDecoratorHandler.LifeCycleResult reload(
-            final TestWinterPlugin plugin
-    ) {
+    private static com.thewinterframework.service.decorator.lifecycle.LifeCycleDecoratorHandler.@NotNull LifeCycleResult
+            reload(final @NotNull TestWinterPlugin plugin) {
         return plugin.getInjector().getInstance(ReloadServiceManager.class).reload();
     }
 
     /** Calls Feedback.path from a class of the plugin. */
-    private static String greet(final TestWinterPlugin plugin) throws Exception {
+    private static @NotNull String greet(final @NotNull TestWinterPlugin plugin) throws Exception {
         return text((Feedback) plugin.getClass().getMethod("greeting").invoke(plugin));
     }
 
-    private static String text(final Feedback feedback) {
+    private static @NotNull String text(final @NotNull Feedback feedback) {
         return ((TextComponent) feedback.asComponents().getFirst()).content();
     }
 
-    private static void write(final TestWinterPlugin plugin, final String file, final String yaml) throws Exception {
+    private static void write(
+            final @NotNull TestWinterPlugin plugin, final @NotNull String file, final @NotNull String yaml)
+            throws Exception {
         Files.writeString(plugin.folder.resolve(file), yaml);
     }
 
-    private static String config(final String type, final String file) {
+    private static @NotNull String config(final @NotNull String type, final @NotNull String file) {
         return """
                 @com.thewinterframework.configurate.config.Configurate("%s")
                 @org.spongepowered.configurate.objectmapping.ConfigSerializable
@@ -172,7 +178,9 @@ class PluginConfigurationTest {
                 """.formatted(file, type);
     }
 
-    private TestWinterPlugin start(final String name, final String greeting, final String... sources) throws Exception {
+    private @NotNull TestWinterPlugin start(
+            final @NotNull String name, final @NotNull String greeting, final String @NotNull ... sources)
+            throws Exception {
         final var root = Files.createDirectories(directory.resolve(name));
         final var output = Files.createDirectories(root.resolve("classes"));
         final var all = new ArrayList<>(Arrays.asList(sources));
@@ -194,15 +202,22 @@ class PluginConfigurationTest {
         final var diagnostics = new DiagnosticCollector<JavaFileObject>();
         final var compiler = ToolProvider.getSystemJavaCompiler();
         try (final var manager = compiler.getStandardFileManager(diagnostics, null, null)) {
-            final var compiled = compiler.getTask(null, manager, diagnostics,
-                    List.of("-classpath", classpath, "-processorpath", classpath, "-d", output.toString()), null,
-                    manager.getJavaFileObjectsFromPaths(files)).call();
+            final var compiled = compiler.getTask(
+                            null,
+                            manager,
+                            diagnostics,
+                            List.of("-classpath", classpath, "-processorpath", classpath, "-d", output.toString()),
+                            null,
+                            manager.getJavaFileObjectsFromPaths(files))
+                    .call();
             assertTrue(compiled, () -> diagnostics.getDiagnostics().toString());
         }
 
-        final var loader = new URLClassLoader(new URL[]{output.toUri().toURL()}, getClass().getClassLoader());
+        final var loader = new URLClassLoader(
+                new URL[] {output.toUri().toURL()}, getClass().getClassLoader());
         loaders.add(loader);
-        final var plugin = (TestWinterPlugin) loader.loadClass("test.TestPlugin").getDeclaredConstructor().newInstance();
+        final var plugin = (TestWinterPlugin)
+                loader.loadClass("test.TestPlugin").getDeclaredConstructor().newInstance();
         plugin.name = name;
         plugin.folder = Files.createDirectories(root.resolve("data"));
         write(plugin, "settings.yml", "value: 1");

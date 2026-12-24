@@ -4,27 +4,29 @@ import com.thewinterframework.configurate.feedback.Feedback;
 import com.thewinterframework.configurate.feedback.resource.provider.FeedbackNodeProvider;
 import com.thewinterframework.configurate.feedback.resource.provider.FeedbackProvider;
 import com.thewinterframework.plugin.WinterPlugin;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentSkipListMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurationNode;
 
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.ConcurrentSkipListMap;
-
 /** Finds the messages of every Winter plugin on the server. */
 public class FeedbackResourceManager {
 
-    private static final FeedbackResourceManager INSTANCE = new FeedbackResourceManager();
-    private static final StackWalker CALLERS = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+    // Shared on purpose: Feedback.path is static, so it can only reach the messages of every plugin through one
+    // instance.
+    private static final @NotNull FeedbackResourceManager INSTANCE = new FeedbackResourceManager();
+    private static final @NotNull StackWalker CALLERS =
+            StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
-    private record Messages(FeedbackProvider provider, ClassLoader classLoader) {
-    }
+    private record Messages(
+            @NotNull FeedbackProvider provider, @NotNull ClassLoader classLoader) {}
 
     /** Sorted by namespace, so that a search through every plugin always gives the same result. */
-    private final Map<String, Messages> messages = new ConcurrentSkipListMap<>();
+    private final @NotNull Map<String, Messages> messages = new ConcurrentSkipListMap<>();
 
-    public static FeedbackResourceManager instance() {
+    public static @NotNull FeedbackResourceManager instance() {
         return INSTANCE;
     }
 
@@ -34,8 +36,11 @@ public class FeedbackResourceManager {
      * @param plugin the plugin that provides the feedback
      * @param node the node with the messages
      */
-    public FeedbackResourceManager registerProvider(final WinterPlugin plugin, final ConfigurationNode node) {
-        messages.put(plugin.namespace(), new Messages(new FeedbackNodeProvider(node), plugin.getClass().getClassLoader()));
+    public @NotNull FeedbackResourceManager registerProvider(
+            final @NotNull WinterPlugin plugin, final @NotNull ConfigurationNode node) {
+        messages.put(
+                plugin.namespace(),
+                new Messages(new FeedbackNodeProvider(node), plugin.getClass().getClassLoader()));
         return this;
     }
 
@@ -44,7 +49,7 @@ public class FeedbackResourceManager {
      *
      * @param plugin the plugin that provides the feedback
      */
-    public FeedbackResourceManager unregisterProvider(final WinterPlugin plugin) {
+    public @NotNull FeedbackResourceManager unregisterProvider(final @NotNull WinterPlugin plugin) {
         messages.remove(plugin.namespace());
         return this;
     }
@@ -63,16 +68,16 @@ public class FeedbackResourceManager {
     }
 
     /**
-     * Gets a feedback of the calling plugin. If it does not have the key, looks at the plugins that called it, and then at
-     * the rest by name.
+     * Gets a feedback of the calling plugin. If it does not have the key, looks at the plugins that called it, and then
+     * at the rest by name.
      *
      * @param key the key of the feedback
      * @return the feedback, or the key as a chat message if no plugin has it
      */
     @NotNull
-    public Feedback getFeedback(final String key) {
-        final var own = CALLERS.walk(frames -> frames
-                .map(frame -> frame.getDeclaringClass().getClassLoader())
+    public Feedback getFeedback(final @NotNull String key) {
+        final var own = CALLERS.walk(frames -> frames.map(
+                        frame -> frame.getDeclaringClass().getClassLoader())
                 .distinct()
                 .flatMap(loader -> messages.values().stream().filter(candidate -> candidate.classLoader() == loader))
                 .map(candidate -> find(candidate, key))
@@ -92,7 +97,7 @@ public class FeedbackResourceManager {
         return Feedback.plain(key);
     }
 
-    private static @Nullable Feedback find(final Messages messages, final String key) {
+    private static @Nullable Feedback find(final @NotNull Messages messages, final @NotNull String key) {
         try {
             return messages.provider().getFeedback(key);
         } catch (final Exception e) {

@@ -2,46 +2,50 @@ package com.thewinterframework.configurate.feedback.media.impl;
 
 import com.thewinterframework.configurate.feedback.media.FeedbackMedia;
 import com.thewinterframework.configurate.feedback.media.MediaType;
+import java.lang.reflect.Type;
+import java.util.Locale;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.sound.Sound.Emitter;
 import net.kyori.adventure.sound.Sound.Source;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
-import java.lang.reflect.Type;
-import java.util.Locale;
-
-public record SoundMedia(Sound sound) implements FeedbackMedia {
+public record SoundMedia(@NotNull Sound sound) implements FeedbackMedia {
     @Override
-    public void sendMedia(final Audience audience, final TagResolver... resolvers) {
+    public void sendMedia(final @NotNull Audience audience, final TagResolver @NotNull ... resolvers) {
         audience.playSound(sound, Emitter.self());
     }
 
     @Override
-    public MediaType type() {
+    public @NotNull MediaType type() {
         return MediaType.SOUND;
     }
 
     public static class SoundMediaSerializer implements TypeSerializer<FeedbackMedia> {
-        @Override @SuppressWarnings("all")
-        public FeedbackMedia deserialize(Type type, ConfigurationNode node) throws SerializationException {;
-            return new SoundMedia(
-                    Sound.sound(
-                            Key.key(MediaValues.required(node, "name")),
-                            Source.valueOf(node.node("source").getString(Source.MASTER.toString()).toUpperCase(Locale.ROOT)),
-                            node.node("volume").getFloat(1.0f),
-                            node.node("pitch").getFloat(1.0f)
-                    )
-            );
+        @Override
+        @SuppressWarnings("all")
+        public @NotNull FeedbackMedia deserialize(@NotNull Type type, @NotNull ConfigurationNode node)
+                throws SerializationException {
+            ;
+            return new SoundMedia(Sound.sound(
+                    Key.key(MediaValues.required(node, "name")),
+                    Source.valueOf(node.node("source")
+                            .getString(Source.MASTER.toString())
+                            .toUpperCase(Locale.ROOT)),
+                    node.node("volume").getFloat(1.0f),
+                    node.node("pitch").getFloat(1.0f)));
         }
 
         @Override
-        public void serialize(final Type type, @Nullable final FeedbackMedia obj, final ConfigurationNode node) throws SerializationException {
+        public void serialize(
+                final @NotNull Type type, @Nullable final FeedbackMedia obj, final @NotNull ConfigurationNode node)
+                throws SerializationException {
             if (!(obj instanceof SoundMedia(Sound sound1))) {
                 throw new SerializationException("Invalid media type");
             }

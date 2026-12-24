@@ -4,12 +4,11 @@ import com.thewinterframework.component.annotation.ComponentPriority;
 import com.thewinterframework.component.annotation.External;
 import com.thewinterframework.service.annotation.lifecycle.OnDisable;
 import com.thewinterframework.service.annotation.lifecycle.OnReload;
-import org.jetbrains.annotations.NotNull;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Owns generated container and language reload callbacks for one plugin injector. It reloads before other components,
@@ -29,13 +28,13 @@ public final class ConfigurationReloads {
          * @return the action that makes the new value current
          * @throws Exception if the new value is not valid
          */
-        @NotNull Runnable prepare() throws Exception;
+        @NotNull
+        Runnable prepare() throws Exception;
     }
 
-    private record Reload(String name, Preparation preparation) {
-    }
+    private record Reload(@NotNull String name, @NotNull Preparation preparation) {}
 
-    private final List<Reload> reloads = new CopyOnWriteArrayList<>();
+    private final @NotNull List<Reload> reloads = new CopyOnWriteArrayList<>();
 
     /**
      * Registers a callback that cannot fail. It runs only if every configuration is valid.
@@ -50,12 +49,12 @@ public final class ConfigurationReloads {
     /**
      * Registers a configuration that is validated together with the others.
      *
-     * @param name        the name to show when it is not valid
+     * @param name the name to show when it is not valid
      * @param preparation reads and validates the new value
      */
     public void register(final @NotNull String name, final @NotNull Preparation preparation) {
-        reloads.add(new Reload(
-                Objects.requireNonNull(name, "name"), Objects.requireNonNull(preparation, "preparation")));
+        reloads.add(
+                new Reload(Objects.requireNonNull(name, "name"), Objects.requireNonNull(preparation, "preparation")));
     }
 
     /**

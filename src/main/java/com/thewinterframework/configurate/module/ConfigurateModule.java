@@ -16,12 +16,13 @@ import com.thewinterframework.processor.clazz.ClassWireProcessor;
 import com.thewinterframework.processor.module.ProcessorModule;
 import com.thewinterframework.processor.wire.ClassListWire;
 import com.thewinterframework.plugin.module.PluginModule;
-import com.thewinterframework.utils.reflect.Reflections;
+import io.leangen.geantyref.GenericTypeReflector;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 import org.spongepowered.configurate.serialize.TypeSerializerCollection;
 
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -58,8 +59,7 @@ public class ConfigurateModule implements ProcessorModule {
 
             for (final var discoveredSerializer : serializerWire.getWiredClasses()) {
                 final var instance = discoveredSerializer.getDeclaredConstructor().newInstance();
-                final var type = Reflections.getGenericType(discoveredSerializer, TypeSerializer.class, 0);
-                registry.registerSerializer(type, (TypeSerializer<?>) instance);
+                registry.registerSerializer(serializedType(discoveredSerializer, discoveredSerializer.getName()), (TypeSerializer<?>) instance);
             }
 
             final var providerWireClass = Class.forName(ClassWireProcessor.canonicalWiredClassName(plugin, ConfigurateSerializerProvider.class), true, plugin.getClass().getClassLoader());
@@ -69,11 +69,11 @@ public class ConfigurateModule implements ProcessorModule {
                 final var instance = provider.getDeclaredConstructor().newInstance();
                 for (final var method : provider.getDeclaredMethods()) {
                     if (method.isAnnotationPresent(ConfigurateSerializer.class)) {
+                        method.setAccessible(true);
                         final var returnType = method.getReturnType();
                         if (TypeSerializer.class.isAssignableFrom(returnType)) {
-                            method.setAccessible(true);
                             final var serializer = (TypeSerializer<?>) method.invoke(instance);
-                            this.registry.registerSerializer(Reflections.getGenericType(returnType, TypeSerializer.class, 0), serializer);
+                            this.registry.registerSerializer(serializedType(method.getGenericReturnType(), method.toString()), serializer);
                         } else if (TypeSerializerCollection.class.isAssignableFrom(returnType)) {
                             this.registry.registerCollection((TypeSerializerCollection) method.invoke(instance));
                         }
@@ -89,32 +89,39 @@ public class ConfigurateModule implements ProcessorModule {
         return true;
     }
 
+    private static Type serializedType(final Type serializer, final String source) {
+        final var type = GenericTypeReflector.getTypeParameter(serializer, TypeSerializer.class.getTypeParameters()[0]);
+        if (type == null) {
+            throw new IllegalArgumentException("Declare the type that " + source + " serializes, as in TypeSerializer<Duration>");
+        }
+        return type;
+    }
+
     @Override
     public boolean onEnable(final WinterPlugin plugin) {
         final var path = plugin.getInjector().getInstance(Key.get(Path.class, DataFolder.class));
         final var reloads = plugin.getInjector().getInstance(ConfigurationReloads.class);
 
         if (existsInClassLoader(plugin, path.resolve(langFileName + ".yml"), langFileName + ".yml")) {
-            final Runnable load = () -> {
-                try {
-                    final var feedbackNode = Container.loadNode(
-                            plugin.getClass(),
-                            plugin.getSLF4JLogger(),
-                            path,
-                            langFileName,
-                            options -> options.serializers(builder -> builder.registerAll(registry.getSerializers()))
-                    );
-
-                    FeedbackResourceManager.instance()
-                            .unregisterProvider(plugin)
-                            .registerProvider(plugin, feedbackNode);
-                } catch (final IOException e) {
-                    plugin.getSLF4JLogger().error("Failed to load feedback resource", e);
-                }
+            final var fileName = langFileName;
+            final ConfigurationReloads.Preparation load = () -> {
+                final var feedbackNode = Container.loadNode(
+                        plugin.getClass(),
+                        plugin.getSLF4JLogger(),
+                        path,
+                        fileName,
+                        options -> options.serializers(builder -> builder.registerAll(registry.getSerializers()))
+                );
+                return () -> FeedbackResourceManager.instance().registerProvider(plugin, feedbackNode);
             };
 
-            load.run();
-            reloads.register(load);
+            try {
+                load.prepare().run();
+            } catch (final Exception exception) {
+                // loadNode has logged the cause; the plugin can run with its message keys until the file is fixed.
+                plugin.getSLF4JLogger().warn("Messages are unavailable until {}.yml is fixed and reloaded", fileName);
+            }
+            reloads.register(fileName + ".yml", load);
         }
 
         return true;

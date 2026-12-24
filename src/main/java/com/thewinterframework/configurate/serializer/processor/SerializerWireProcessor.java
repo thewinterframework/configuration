@@ -10,7 +10,7 @@ import java.lang.annotation.Annotation;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Collects deterministic serializer wires using Winter 3's processor SPI. */
+/** Collects deterministic serializer wires using Winter's processor SPI. */
 public abstract class SerializerWireProcessor implements WinterProcessorExtension {
     private final Set<String> classes = new TreeSet<>();
 
@@ -30,7 +30,7 @@ public abstract class SerializerWireProcessor implements WinterProcessorExtensio
                               final ProcessorContext context) {
         elements.stream().filter(element -> element.getKind().isClass())
                 .filter(element -> filter(annotation, element, context))
-                .map(element -> element.asType() + ".class").forEach(classes::add);
+                .map(element -> ((TypeElement) element).getQualifiedName() + ".class").forEach(classes::add);
     }
 
     @Override

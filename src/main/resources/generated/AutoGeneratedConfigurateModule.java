@@ -25,12 +25,11 @@ public class ConfigurationsModule extends AbstractModule implements PluginModule
 
     @Override
     protected void configure() {
-        <el>
-                bind(new TypeLiteral<Container<<CONFIG_OBJECT>>>() {}).toProvider(<CONFIG_NAME>ContainerProvider.class).asEagerSingleton();
-        </el>
+        <EACH_BINDING>bind(new TypeLiteral<Container<<CONFIG_OBJECT>>>() {}).toProvider(<PROVIDER>.class).asEagerSingleton();
+        </EACH_BINDING>
     }
-    <el>
-    private static class <CONFIG_NAME>ContainerProvider implements Provider<Container<<CONFIG_OBJECT>>> {
+    <EACH_PROVIDER_CLASS>
+    private static class <PROVIDER> implements Provider<Container<<CONFIG_OBJECT>>> {
 
         private final WinterPlugin plugin;
         private final Logger logger;
@@ -39,7 +38,7 @@ public class ConfigurationsModule extends AbstractModule implements PluginModule
         private final com.thewinterframework.configurate.module.ConfigurationReloads reloads;
 
         @Inject
-        public <CONFIG_NAME>ContainerProvider(WinterPlugin plugin, Logger logger, @DataFolder Path dataFolder, ConfigurateSerializersRegistry registry, com.thewinterframework.configurate.module.ConfigurationReloads reloads) {
+        public <PROVIDER>(WinterPlugin plugin, Logger logger, @DataFolder Path dataFolder, ConfigurateSerializersRegistry registry, com.thewinterframework.configurate.module.ConfigurationReloads reloads) {
             this.plugin = plugin;
             this.logger = logger;
             this.dataFolder = dataFolder;
@@ -53,17 +52,17 @@ public class ConfigurationsModule extends AbstractModule implements PluginModule
                 final var container = Container.load(
                         logger,
                         dataFolder,
-                        <CONFIG_OBJECT>.class, "<CONFIG_NAME>.yml",
+                        <CONFIG_OBJECT>.class, <FILE>,
                         options -> options.serializers(builder -> builder.registerAll(registry.getSerializers()))
                 );
 
-                reloads.register(container::reload);
-                plugin.getExpressionResolver().addContext("<CONFIG_NAME>", container.get());
+                reloads.register(<FILE>, container::prepareReload);
+                plugin.getExpressionResolver().addContextSupplier("<EXPRESSION_NAME>", container::get);
                 return container;
             } catch (Exception e) {
-                throw new ProvisionException("Error while loading <CONFIG_NAME>", e);
+                throw new ProvisionException("Error while loading " + <FILE>, e);
             }
         }
     }
-    </el>
+    </EACH_PROVIDER_CLASS>
 }

@@ -23,11 +23,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class Winter3IntegrationTest {
+class WinterIntegrationTest {
     @TempDir Path directory;
 
     @Test
-    void generatesConfigurationAndExternalReloadComponentWithWinter3() throws Exception {
+    void generatesConfigurationAndExternalReloadComponent() throws Exception {
         final var sources = Files.createDirectories(directory.resolve("sources/example"));
         final var boot = sources.resolve("TestPlugin.java");
         Files.writeString(boot, """

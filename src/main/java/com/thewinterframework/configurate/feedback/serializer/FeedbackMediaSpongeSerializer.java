@@ -40,8 +40,13 @@ public class FeedbackMediaSpongeSerializer implements TypeSerializer<FeedbackMed
             return new ChatMedia(node.getString(node.path().toString()));
         }
 
-        final var mediaType = MediaType.valueOf(typeNode.getString(MediaType.CHAT.toString()).toUpperCase());
-        return CHILD_SERIALIZERS.get(mediaType).deserialize(type, node);
+        final var typeName = typeNode.getString(MediaType.CHAT.toString());
+        for (final var mediaType : MediaType.values()) {
+            if (mediaType.name().equalsIgnoreCase(typeName)) {
+                return CHILD_SERIALIZERS.get(mediaType).deserialize(type, node);
+            }
+        }
+        throw new SerializationException(node, type, "Unknown media type \"" + typeName + "\"");
     }
 
     @Override

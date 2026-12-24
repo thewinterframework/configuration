@@ -13,6 +13,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
 import java.lang.reflect.Type;
+import java.util.Locale;
 import java.util.List;
 
 public record ChatMedia(List<String> messages) implements FeedbackMedia {
@@ -53,7 +54,7 @@ public record ChatMedia(List<String> messages) implements FeedbackMedia {
                 throw new SerializationException("Invalid media type");
             }
 
-            node.node("type").set(MediaType.CHAT.name().toLowerCase());
+            node.node("type").set(MediaType.CHAT.name().toLowerCase(Locale.ROOT));
 
             if (messages1.size() == 1) {
                 node.node("message").set(messages1.get(0));

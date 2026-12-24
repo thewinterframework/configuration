@@ -1,6 +1,6 @@
 # Winter Configuration
 
-Configuration `3.0.0` integrates Configurate `4.2.0` with Winter `3.0.0` on Java 21. It provides typed YAML containers, serializers, configurable Adventure feedback, environment variable expansion, and Winter reload callbacks.
+Configuration `4.0.0` integrates Configurate `4.2.0` with Winter `4.0.0` on Java 21. Both are in development; the latest release is `3.0.0`. It provides typed YAML containers, serializers, configurable Adventure feedback, environment variable expansion, and Winter reload callbacks.
 
 ## Installation
 
@@ -8,8 +8,8 @@ Use the same version for compilation and annotation processing. The plugin also 
 
 ```kotlin
 dependencies {
-    implementation("com.thewinterframework:configuration:3.0.0")
-    annotationProcessor("com.thewinterframework:configuration:3.0.0")
+    implementation("com.thewinterframework:configuration:4.0.0")
+    annotationProcessor("com.thewinterframework:configuration:4.0.0")
     implementation("org.spongepowered:configurate-yaml:4.2.0")
 }
 
@@ -24,11 +24,25 @@ Package or load the runtime dependencies with the plugin. Keep module-specific W
 
 Annotate a public Configurate-mapped class with `@Configurate("settings")` and inject `Container<Settings>`. The processor generates a singleton provider for `settings.yml`; include its default resource in the plugin JAR. Custom serializers use `@ConfigurateSerializer`, and serializer factory classes use `@ConfigurateSerializerProvider`.
 
-Generated containers and `lang.yml` callbacks register with the injector-local `ConfigurationReloads` component. Its `@OnReload` decorator participates in Winter's `ReloadServiceManager.reload()` and clears callbacks during disable. The configuration module unregisters its feedback provider when stopped. `ConfigurateModule` runs synchronously on the lifecycle thread and depends on Winter's `ComponentModule`.
+Expressions such as `@RequiresExpr("settings.enabled()")` use the file name as their variable and always read the current value. Characters that a variable cannot have become underscores: `my-settings.yml` is `my_settings`. Two classes cannot use the same file.
 
-Use `Feedback.path("feature.message").send(audience, resolvers)` for configured feedback. `Feedback.asComponent` and `asComponents` render it for other text destinations.
+`ReloadServiceManager.reload()` validates every container and `lang.yml` first, and applies them only if all of them are valid. Otherwise nothing changes, the `@OnReload` methods of other components do not run, and the result is a failure that names the invalid files. Configuration reloads before other components, so their `@OnReload` methods read the new values. Register your own files with `ConfigurationReloads.register(name, container::prepareReload)`; it is cleared during disable.
+
+`Container.update(...)` saves the values that changed, including lists and new or removed map entries, and leaves every other line of the file as it is. The new configuration becomes current only once it is saved. Keys that the user removed from the file are not restored.
+
+A serializer registered with `@ConfigurateSerializer` or `ConfigurateSerializersRegistry` also applies to subtypes and takes precedence over the built-in ones. The configuration module unregisters its feedback provider when stopped. `ConfigurateModule` runs synchronously on the lifecycle thread and depends on Winter's `ComponentModule`.
+
+Use `Feedback.path("feature.message").send(audience, resolvers)` for configured feedback. It reads the `lang.yml` of the plugin that calls it. If that plugin does not have the message, it looks at the plugins that called it, and then at the rest by name. Use `Feedback.path(plugin, "feature.message")` to read only one plugin, for example from a task that runs shared code. `Feedback.asComponent` and `asComponents` render it for other text destinations.
 
 String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VARIABLE}` references. Expansion occurs during load and reload without parsing substituted values as YAML. Missing variables without a fallback fail the load. Saving preserves the original references unless the corresponding value is explicitly changed.
+
+## Migration from 3.x
+
+- Upgrade Winter and its annotation processor to `4.0.0`; Configuration `4.0.0` does not work with Winter 3.
+- A reload with an invalid file now fails as a whole. It used to succeed while keeping the old values of that file. Check `ReloadServiceManager.reload().result()` in your reload command.
+- `Feedback.path` no longer returns the message of another plugin when the calling plugin has its own.
+- Two `@Configurate` classes for one file are now a compile error. Winter used to ignore one of them.
+- Rebuild plugins so that their expressions follow reloads.
 
 ## Migration from 2.x
 
@@ -39,4 +53,4 @@ String values support `${VARIABLE}`, `${VARIABLE:-default}`, and escaped `$${VAR
 
 ## Build
 
-Run `./gradlew clean build` with JDK 21 (`gradlew.bat` on Windows). Tests cover environment expansion and persistence, generated configuration/module wires with Winter 3, and callbacks through the real component reload decorator.
+Run `./gradlew clean build` with JDK 21 (`gradlew.bat` on Windows). While Winter 4 is unpublished, add `--include-build ../winter` to use a sibling checkout. Tests cover environment expansion, saving, feedback, and compiled plugins that start, reload and stop.

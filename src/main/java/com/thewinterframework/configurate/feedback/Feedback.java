@@ -2,6 +2,7 @@ package com.thewinterframework.configurate.feedback;
 
 import com.thewinterframework.component.ComponentJoiner;
 import com.thewinterframework.configurate.feedback.resource.FeedbackResourceManager;
+import com.thewinterframework.plugin.WinterPlugin;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -76,10 +77,22 @@ public interface Feedback {
     }
 
     /**
-     * Gets a feedback from the specified path.
+     * Gets a feedback from the messages of a plugin.
+     *
+     * @param plugin the plugin that owns the message
+     * @param path the path to get the feedback from
+     * @return the feedback, or one that shows the path if the plugin does not have it
+     */
+    static Feedback path(final WinterPlugin plugin, final String path) {
+        return FeedbackResourceManager.instance().getFeedback(plugin, path);
+    }
+
+    /**
+     * Gets a feedback from the messages of the calling plugin. If it does not have the path, looks at the plugins that
+     * called it, and then at the rest by name.
      *
      * @param path the path to get the feedback from
-     * @return the feedback
+     * @return the feedback, or one that shows the path if no plugin has it
      */
     static Feedback path(final String path) {
         return FeedbackResourceManager.instance().getFeedback(path);

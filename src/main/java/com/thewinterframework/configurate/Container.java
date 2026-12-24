@@ -2,17 +2,17 @@ package com.thewinterframework.configurate;
 
 import io.leangen.geantyref.TypeToken;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.ConfigurationOptions;
-import org.spongepowered.configurate.objectmapping.ObjectMapper;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.net.URL;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 
@@ -38,9 +38,7 @@ public final class Container<C> {
 	private final ConfigurationNode node;
 	private final Class<C> clazz;
 	private final TypeToken<C> typeToken;
-	private final ObjectMapper<C> mapper;
 	private final Logger logger;
-	private final URL defaultUrl;
 	private final Path configPath;
 
 	private Container(
@@ -49,9 +47,7 @@ public final class Container<C> {
 			final TypeToken<C> typeToken,
 			final YamlConfigurationLoader loader,
 			final ConfigurationNode node,
-			final ObjectMapper<C> mapper,
 			final Logger logger,
-			final URL defaultUrl,
 			final Path configPath
 	) {
 		this.config = new AtomicReference<>(config);
@@ -59,9 +55,7 @@ public final class Container<C> {
 		this.clazz = clazz;
 		this.typeToken = typeToken;
 		this.node = node;
-		this.mapper = mapper;
 		this.logger = logger;
-		this.defaultUrl = defaultUrl;
 		this.configPath = configPath;
 	}
 
@@ -71,14 +65,33 @@ public final class Container<C> {
 	 */
 	public boolean reload() {
 		try {
-			final ConfigurationNode reloadedNode = loader.load();
-			final C newConfig = mapper.load(EnvironmentVariables.resolve(reloadedNode));
-			this.node.from(reloadedNode);
-			config.set(newConfig);
+			prepareReload().run();
 			return true;
 		} catch (final Exception exception) {
-			logger.error("Could not reload {} configuration file", clazz.getSimpleName(), exception);
+			// prepareReload has already logged the failure.
 			return false;
+		}
+	}
+
+	/**
+	 * Reads and validates the configuration file without changing the current configuration. Use it to reload several
+	 * files together, applying them only once all of them are valid.
+	 * @return the action that makes the new configuration current
+	 * @throws Exception if the file cannot be read or is not valid; the failure is logged
+	 */
+	public @NotNull Runnable prepareReload() throws Exception {
+		try {
+			final ConfigurationNode reloadedNode = loader.load();
+			final C newConfig = deserialize(reloadedNode, typeToken);
+			return () -> {
+				synchronized (this) {
+					node.from(reloadedNode);
+					config.set(newConfig);
+				}
+			};
+		} catch (final Exception exception) {
+			logger.error("Could not reload {}", configPath.getFileName(), exception);
+			throw exception;
 		}
 	}
 
@@ -96,21 +109,22 @@ public final class Container<C> {
 	}
 
 	/**
-	 * Updates the configuration object using the provided updater function.
+	 * Updates the configuration object using the provided updater function and saves the values that changed.
+	 * The new configuration becomes current only once it has been saved.
 	 * @param updater the function to apply to the current config
 	 * @return {@code true} if the update and save were successful, {@code false} otherwise
 	 */
-	public boolean update(final UnaryOperator<C> updater) {
+	public synchronized boolean update(final UnaryOperator<C> updater) {
 		try {
 			final var previousNode = node.copy();
 			previousNode.set(typeToken, config.get());
-			final C newConfig = updater.apply(config.get());
+			final C newConfig = Objects.requireNonNull(updater.apply(config.get()), "The updater returned null");
 			final var updatedNode = node.copy();
 			updatedNode.set(typeToken, newConfig);
 			EnvironmentVariables.preserveExpressions(node, previousNode, updatedNode);
-			node.from(updatedNode);
+			write(updatedNode, previousNode);
 			config.set(newConfig);
-			return saveWithComments();
+			return true;
 		} catch (final Exception exception) {
 			logger.error("Could not update {} configuration", clazz.getSimpleName(), exception);
 			return false;
@@ -118,29 +132,26 @@ public final class Container<C> {
 	}
 
 	/**
-	 * Saves the current configuration to the file.
+	 * Saves the values of the configuration node to the file, keeping its comments, custom keys and formatting.
 	 * @return {@code true} if the save was successful, {@code false} otherwise
 	 */
-	public boolean save() {
-		return saveWithComments();
-	}
-
-	/**
-	 * Saves the current configuration to the file while preserving its existing
-	 * comments, custom keys, and formatting when a resource template is available.
-	 */
-	private boolean saveWithComments() {
+	public synchronized boolean save() {
 		try {
-			if (defaultUrl != null && configPath != null) {
-				YamlCommentWriter.writeWithComments(configPath, node);
-			} else {
-				loader.save(node);
-			}
+			write(node, null);
 			return true;
 		} catch (final IOException exception) {
 			logger.error("Could not save {} configuration file", clazz.getSimpleName(), exception);
 			return false;
 		}
+	}
+
+	private void write(final ConfigurationNode target, final @Nullable ConfigurationNode previous) throws IOException {
+		if (Files.exists(configPath)) {
+			YamlCommentWriter.write(configPath, loader.load(), target, previous);
+		} else {
+			loader.save(target);
+		}
+		node.from(loader.load());
 	}
 
 	/**
@@ -161,31 +172,7 @@ public final class Container<C> {
 			final String file,
 			final UnaryOperator<ConfigurationOptions> options
 	) throws IOException {
-		try {
-			final var mapper = ObjectMapper.factory().get(clazz);
-			final var typeToken = TypeToken.get(clazz);
-			final var fileName = file.endsWith(".yml") ? file : file + ".yml";
-			if (!Files.exists(path)) {
-				Files.createDirectories(path);
-			}
-
-			final var configPath = generateFile(clazz, path.resolve(fileName), fileName);
-			final var loader = YamlConfigurationLoader.builder()
-					.defaultOptions(options)
-					.nodeStyle(NodeStyle.BLOCK)
-					.path(configPath)
-					.build();
-
-			final var node = loader.load();
-			final URL defaultUrl = clazz.getClassLoader().getResource(fileName);
-
-			final C newConfig = EnvironmentVariables.resolve(node).get(typeToken);
-
-			return new Container<>(newConfig, clazz, typeToken, loader, node, mapper, logger, defaultUrl, configPath);
-		} catch (final IOException exception) {
-			logger.error("Could not load {} configuration file", clazz.getSimpleName(), exception);
-			throw exception;
-		}
+		return open(logger, path, clazz, file, clazz, options);
 	}
 
 	/**
@@ -206,21 +193,9 @@ public final class Container<C> {
 			final UnaryOperator<ConfigurationOptions> options
 	) throws IOException {
 		try {
-			final var fileName = file.endsWith(".yml") ? file : file + ".yml";
-			if (!Files.exists(path)) {
-				Files.createDirectories(path);
-			}
-
-			final var configPath = generateFile(clazz, path.resolve(fileName), fileName);
-			final YamlConfigurationLoader loader = YamlConfigurationLoader.builder()
-					.defaultOptions(options)
-					.nodeStyle(NodeStyle.BLOCK)
-					.path(configPath)
-					.build();
-
-			return EnvironmentVariables.resolve(loader.load());
+			return EnvironmentVariables.resolve(loader(generateFile(clazz, path, file), options).load());
 		} catch (final IOException exception) {
-			logger.error("Could not load configuration file", exception);
+			logger.error("Could not load configuration file {}", file, exception);
 			throw exception;
 		}
 	}
@@ -261,46 +236,61 @@ public final class Container<C> {
 			final String file,
 			final Class<?> clazzLoader
 	) throws IOException {
+		return open(logger, path, clazz, file, clazzLoader, UnaryOperator.identity());
+	}
+
+	private static <C> Container<C> open(
+			final Logger logger,
+			final Path path,
+			final Class<C> clazz,
+			final String file,
+			final Class<?> resourceClass,
+			final UnaryOperator<ConfigurationOptions> options
+	) throws IOException {
 		try {
-			final var mapper = ObjectMapper.factory().get(clazz);
 			final var typeToken = TypeToken.get(clazz);
-			final var fileName = file.endsWith(".yml") ? file : file + ".yml";
-			if (!Files.exists(path)) {
-				Files.createDirectories(path);
-			}
-
-			final var configPath = generateFile(clazzLoader, path.resolve(fileName), fileName);
-			final var loader = YamlConfigurationLoader.builder()
-					.nodeStyle(NodeStyle.BLOCK)
-					.path(configPath)
-					.build();
-
+			final var configPath = generateFile(resourceClass, path, file);
+			final var loader = loader(configPath, options);
 			final var node = loader.load();
-			final URL defaultUrl = clazzLoader.getResource(fileName);
-
-			final C newConfig = EnvironmentVariables.resolve(node).get(typeToken);
-
-			return new Container<>(newConfig, clazz, typeToken, loader, node, mapper, logger, defaultUrl, configPath);
+			return new Container<>(deserialize(node, typeToken), clazz, typeToken, loader, node, logger, configPath);
 		} catch (final IOException exception) {
 			logger.error("Could not load {} configuration file", clazz.getSimpleName(), exception);
 			throw exception;
 		}
 	}
 
-	private static Path generateFile(final Class<?> clazz, final Path path, final String name) throws IOException {
+	private static <C> C deserialize(final ConfigurationNode node, final TypeToken<C> typeToken) throws IOException {
+		final C value = EnvironmentVariables.resolve(node).get(typeToken);
+		if (value == null) {
+			throw new IOException("The file has no value for " + typeToken.getType().getTypeName());
+		}
+		return value;
+	}
+
+	private static YamlConfigurationLoader loader(
+			final Path configPath,
+			final UnaryOperator<ConfigurationOptions> options
+	) {
+		return YamlConfigurationLoader.builder()
+				.defaultOptions(options)
+				.nodeStyle(NodeStyle.BLOCK)
+				.path(configPath)
+				.build();
+	}
+
+	private static Path generateFile(final Class<?> clazz, final Path folder, final String file) throws IOException {
+		final var name = file.endsWith(".yml") ? file : file + ".yml";
+		final var path = folder.resolve(name);
 		if (Files.exists(path)) {
 			return path;
 		}
 
-		try (final var rsc = clazz.getClassLoader().getResourceAsStream(name)) {
-			if (rsc == null) {
-				if (!Files.exists(path)) {
-					throw new IOException("Could not find resource " + path.getFileName());
-				}
-				return path;
+		Files.createDirectories(path.getParent());
+		try (final var resource = clazz.getClassLoader().getResourceAsStream(name)) {
+			if (resource == null) {
+				throw new IOException("Could not find resource " + name);
 			}
-
-			Files.copy(rsc, path);
+			Files.copy(resource, path);
 			return path;
 		}
 	}

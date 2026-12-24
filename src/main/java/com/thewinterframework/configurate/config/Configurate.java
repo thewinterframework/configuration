@@ -11,5 +11,11 @@ import java.lang.annotation.Target;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Configurate {
+	/**
+	 * The file in the plugin's data folder, with or without {@code .yml}. Expressions use the same name, with an
+	 * underscore in place of each character that a variable cannot have.
+	 *
+	 * @return the file
+	 */
 	String value();
 }

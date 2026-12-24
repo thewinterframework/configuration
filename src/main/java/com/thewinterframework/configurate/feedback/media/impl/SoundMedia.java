@@ -14,7 +14,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
 import java.lang.reflect.Type;
-import java.util.Objects;
+import java.util.Locale;
 
 public record SoundMedia(Sound sound) implements FeedbackMedia {
     @Override
@@ -32,8 +32,8 @@ public record SoundMedia(Sound sound) implements FeedbackMedia {
         public FeedbackMedia deserialize(Type type, ConfigurationNode node) throws SerializationException {;
             return new SoundMedia(
                     Sound.sound(
-                            Key.key(Objects.requireNonNull(node.node("name").getString())),
-                            Source.valueOf(node.node("source").getString(Source.MASTER.toString()).toUpperCase()),
+                            Key.key(MediaValues.required(node, "name")),
+                            Source.valueOf(node.node("source").getString(Source.MASTER.toString()).toUpperCase(Locale.ROOT)),
                             node.node("volume").getFloat(1.0f),
                             node.node("pitch").getFloat(1.0f)
                     )
@@ -46,9 +46,9 @@ public record SoundMedia(Sound sound) implements FeedbackMedia {
                 throw new SerializationException("Invalid media type");
             }
 
-            node.node("type").set(MediaType.SOUND.name().toLowerCase());
+            node.node("type").set(MediaType.SOUND.name().toLowerCase(Locale.ROOT));
             node.node("name").set(sound1.name().asString());
-            node.node("source").set(sound1.source().name().toLowerCase());
+            node.node("source").set(sound1.source().name().toLowerCase(Locale.ROOT));
             node.node("volume").set(sound1.volume());
             node.node("pitch").set(sound1.pitch());
         }

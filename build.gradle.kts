@@ -68,6 +68,8 @@ dependencies {
     testImplementation("org.spongepowered:configurate-yaml:4.2.0")
     testImplementation("com.thewinterframework:core:$winterVersion")
     testImplementation("net.kyori:adventure-text-minimessage:4.18.0")
+    testRuntimeOnly("net.kyori:adventure-text-serializer-legacy:4.18.0")
+    testRuntimeOnly("net.kyori:adventure-text-serializer-plain:4.18.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

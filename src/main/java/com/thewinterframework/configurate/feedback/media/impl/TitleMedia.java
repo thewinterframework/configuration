@@ -14,8 +14,8 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
 import java.lang.reflect.Type;
+import java.util.Locale;
 import java.time.Duration;
-import java.util.Objects;
 
 public record TitleMedia(String title, @Nullable String subtitle, Duration fadeIn, Duration stay, Duration fadeOut) implements FeedbackMedia {
 
@@ -36,9 +36,9 @@ public record TitleMedia(String title, @Nullable String subtitle, Duration fadeI
     public static class TitleMediaSerializer implements TypeSerializer<FeedbackMedia> {
 
         @Override
-        public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) {
+        public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) throws SerializationException {
             return new TitleMedia(
-                    Objects.requireNonNull(node.node("title").getString()),
+                    MediaValues.required(node, "title"),
                     node.node("subtitle").getString(),
                     Duration.ofSeconds(node.node("fade-in").getLong(1)),
                     Duration.ofSeconds(node.node("stay").getLong(1)),
@@ -52,7 +52,7 @@ public record TitleMedia(String title, @Nullable String subtitle, Duration fadeI
                 throw new SerializationException("Invalid media type");
             }
 
-            node.node("type").set(MediaType.TITLE.name().toLowerCase());
+            node.node("type").set(MediaType.TITLE.name().toLowerCase(Locale.ROOT));
             node.node("title").set(title1);
             node.node("subtitle").set(subtitle1);
             node.node("fade-in").set(in.getSeconds());

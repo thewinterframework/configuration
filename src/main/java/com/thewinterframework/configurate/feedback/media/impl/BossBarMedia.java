@@ -14,7 +14,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
 import java.lang.reflect.Type;
-import java.util.Objects;
+import java.util.Locale;
 
 public record BossBarMedia(String message, float progress, Color color, Overlay overlay) implements FeedbackMedia {
     @Override
@@ -31,12 +31,12 @@ public record BossBarMedia(String message, float progress, Color color, Overlay 
 
     public static class BossBarMediaSerializer implements TypeSerializer<FeedbackMedia> {
         @Override
-        public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) {
+        public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) throws SerializationException {
             return new BossBarMedia(
-                Objects.requireNonNull(node.node("message").getString()),
+                MediaValues.required(node, "message"),
                 node.node("progress").getFloat(1.0f),
-                Color.valueOf(node.node("color").getString(Color.PURPLE.name()).toUpperCase()),
-                Overlay.valueOf(node.node("overlay").getString(Overlay.PROGRESS.name()).toUpperCase())
+                Color.valueOf(node.node("color").getString(Color.PURPLE.name()).toUpperCase(Locale.ROOT)),
+                Overlay.valueOf(node.node("overlay").getString(Overlay.PROGRESS.name()).toUpperCase(Locale.ROOT))
             );
         }
 
@@ -46,11 +46,11 @@ public record BossBarMedia(String message, float progress, Color color, Overlay 
                 throw new SerializationException("Invalid media type");
             }
 
-            node.node("type").set(MediaType.BOSSBAR.name().toLowerCase());
+            node.node("type").set(MediaType.BOSSBAR.name().toLowerCase(Locale.ROOT));
             node.node("message").set(message1);
             node.node("progress").set(progress1);
-            node.node("color").set(color1.name().toLowerCase());
-            node.node("overlay").set(overlay1.name().toLowerCase());
+            node.node("color").set(color1.name().toLowerCase(Locale.ROOT));
+            node.node("overlay").set(overlay1.name().toLowerCase(Locale.ROOT));
         }
     }
 }

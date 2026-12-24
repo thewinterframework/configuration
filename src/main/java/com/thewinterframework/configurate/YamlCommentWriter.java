@@ -1,12 +1,18 @@
 package com.thewinterframework.configurate;
 
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurationNode;
+import org.spongepowered.configurate.yaml.NodeStyle;
+import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
-import java.io.*;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Utility to write YAML files while preserving the user's custom comments,
@@ -14,32 +20,145 @@ import java.util.*;
  */
 final class YamlCommentWriter {
 
+	private static final int INDENT = 2;
+
 	private YamlCommentWriter() {}
 
-	static void writeWithComments(
+	/**
+	 * Writes the changed values and leaves every other line as it is.
+	 *
+	 * @param configPath the file to update
+	 * @param file       the values the file has now
+	 * @param target     the values it must have
+	 * @param previous   the values before the change, or {@code null} if only {@code target} is known. Keys that the file
+	 *                   lacks are written only if they changed, because the user may have removed them on purpose
+	 */
+	static void write(
 			final Path configPath,
-			final ConfigurationNode configNode
+			final ConfigurationNode file,
+			final ConfigurationNode target,
+			final @Nullable ConfigurationNode previous
 	) throws IOException {
-		final var userLines = Files.exists(configPath)
-				? Files.readAllLines(configPath, StandardCharsets.UTF_8)
-				: List.<String>of();
-		final var userTree = parse(userLines);
+		final var tree = parse(Files.readAllLines(configPath, StandardCharsets.UTF_8));
+		final var output = new ArrayList<String>();
+		if (tree.children.isEmpty() && !unchanged(file, target, previous)) {
+			// Nothing but comments, or an inline map such as {}: no line can be kept next to the new keys.
+			tree.valueLines.clear();
+			writeChildren(tree, CommentedConfigurationNode.root(), target, previous, output);
+		} else {
+			output.addAll(tree.valueLines);
+			writeChildren(tree, file, target, previous, output);
+		}
+		output.addAll(tree.trailingComments);
 
-		// Only serialize keys that are already present in the user's file. Missing
-		// keys may have been removed intentionally and must not be restored.
-		final var outputLines = new ArrayList<String>();
-		serialize(userTree, configNode, outputLines);
-
-		Files.write(configPath, outputLines, StandardCharsets.UTF_8);
+		// Never replace a readable file with one that cannot be loaded again.
+		YamlConfigurationLoader.builder().buildAndLoadString(String.join("\n", output));
+		Files.write(configPath, output, StandardCharsets.UTF_8);
 	}
 
-	private static class YamlNode {
+	private static void writeChildren(
+			final YamlNode tree,
+			final ConfigurationNode file,
+			final ConfigurationNode target,
+			final @Nullable ConfigurationNode previous,
+			final List<String> output
+	) throws IOException {
+		var indent = 0;
+		for (final var child : tree.children) {
+			indent = child.indent;
+			final var fileChild = child(file, child.key);
+			final var targetChild = child(target, child.key);
+			final var previousChild = child(previous, child.key);
+			if (fileChild == null || targetChild == null && previousChild == null
+					|| targetChild != null && unchanged(fileChild, targetChild, previousChild)) {
+				writeAsIs(child, output);
+			} else if (targetChild != null) {
+				output.addAll(child.comments);
+				if (fileChild.isMap() && targetChild.isMap() && !targetChild.childrenMap().isEmpty()
+						&& !child.children.isEmpty()) {
+					output.add(child.keyLine);
+					output.addAll(child.valueLines);
+					writeChildren(child, fileChild, targetChild, previousChild, output);
+				} else {
+					output.addAll(render(fileChild.key(), targetChild, indent, inlineComment(child.keyLine)));
+				}
+			}
+		}
+
+		for (final var added : target.childrenMap().values()) {
+			final var key = String.valueOf(added.key());
+			final var previousChild = child(previous, key);
+			if (child(file, key) == null
+					&& (previousChild == null || !Objects.equals(previousChild.raw(), added.raw()))) {
+				output.addAll(render(added.key(), added, indent, null));
+			}
+		}
+	}
+
+	private static boolean unchanged(
+			final ConfigurationNode file,
+			final ConfigurationNode target,
+			final @Nullable ConfigurationNode previous
+	) {
+		return Objects.equals(file.raw(), target.raw())
+				|| previous != null && Objects.equals(previous.raw(), target.raw());
+	}
+
+	/** Finds a child by the text of its key, since YAML also has numeric and boolean keys. */
+	private static @Nullable ConfigurationNode child(final @Nullable ConfigurationNode parent, final String key) {
+		if (parent == null) {
+			return null;
+		}
+		for (final var entry : parent.childrenMap().entrySet()) {
+			if (String.valueOf(entry.getKey()).equals(key)) {
+				return entry.getValue();
+			}
+		}
+		return null;
+	}
+
+	private static void writeAsIs(final YamlNode tree, final List<String> output) {
+		output.addAll(tree.comments);
+		output.add(tree.keyLine);
+		output.addAll(tree.valueLines);
+		tree.children.forEach(child -> writeAsIs(child, output));
+	}
+
+	private static List<String> render(
+			final @Nullable Object key,
+			final ConfigurationNode value,
+			final int indent,
+			final @Nullable String inlineComment
+	) throws IOException {
+		final var root = CommentedConfigurationNode.root();
+		root.node(key).from(value);
+		final var yaml = YamlConfigurationLoader.builder()
+				.nodeStyle(NodeStyle.BLOCK)
+				.indent(INDENT)
+				.buildAndSaveString(root);
+
+		final var lines = new ArrayList<String>();
+		yaml.stripTrailing().lines().forEach(line -> lines.add(line.isEmpty() ? line : " ".repeat(indent) + line));
+		if (inlineComment != null && (lines.size() == 1 || value.isMap() || value.isList())) {
+			lines.set(0, lines.getFirst() + " " + inlineComment);
+		}
+		return lines;
+	}
+
+	private static @Nullable String inlineComment(final String keyLine) {
+		final var trimmed = keyLine.trim();
+		return extractInlineComment(trimmed.substring(findYamlKeyColon(trimmed) + 1));
+	}
+
+	private static final class YamlNode {
 		String key;
+		List<String> trailingComments = new ArrayList<>();
 		int indent = -1;
 		List<String> comments = new ArrayList<>();
 		String keyLine;
 		List<String> valueLines = new ArrayList<>();
-		Map<String, YamlNode> children = new LinkedHashMap<>();
+		/** A list, because lines of a text block can look like the same key twice. */
+		List<YamlNode> children = new ArrayList<>();
 	}
 
 	private static YamlNode parse(final List<String> lines) {
@@ -90,7 +209,7 @@ final class YamlCommentWriter {
 				pendingComments.clear();
 				node.keyLine = line;
 
-				parent.children.put(node.key, node);
+				parent.children.add(node);
 				stack.add(node);
 				current = node;
 
@@ -110,44 +229,8 @@ final class YamlCommentWriter {
 				current.valueLines.add(line);
 			}
 		}
-		root.valueLines.addAll(pendingComments);
+		root.trailingComments.addAll(pendingComments);
 		return root;
-	}
-
-	private static void serialize(final YamlNode node, final ConfigurationNode configNode, final List<String> out) {
-		out.addAll(node.comments);
-
-		if (node.keyLine != null) {
-			var line = node.keyLine;
-
-			final var hasMultiLineValue = !node.valueLines.isEmpty();
-			if (!hasMultiLineValue && configNode != null && !configNode.virtual()
-					&& configNode.raw() != null && !configNode.isMap() && !configNode.isList()) {
-				final var colonIndex = findYamlKeyColon(line.trim());
-				if (colonIndex >= 0) {
-					final var trimmed = line.trim();
-					final var indentStr = line.substring(0, line.length() - line.stripLeading().length());
-					final var keyPart = trimmed.substring(0, colonIndex);
-					final var afterColon = trimmed.substring(colonIndex + 1);
-					final var inlineComment = extractInlineComment(afterColon);
-					final var newValue = formatScalar(configNode.raw());
-
-					if (inlineComment != null) {
-						line = indentStr + keyPart + ": " + newValue + " " + inlineComment;
-					} else {
-						line = indentStr + keyPart + ": " + newValue;
-					}
-				}
-			}
-			out.add(line);
-		}
-
-		out.addAll(node.valueLines);
-
-		for (final var entry : node.children.entrySet()) {
-			final var childConfig = configNode != null ? configNode.node(entry.getKey()) : null;
-			serialize(entry.getValue(), childConfig, out);
-		}
 	}
 
 	private static int countLeadingSpaces(final String line) {
@@ -270,38 +353,4 @@ final class YamlCommentWriter {
 		}
 		return null;
 	}
-
-	private static String formatScalar(final Object value) {
-		if (value == null) {
-			return "null";
-		}
-		if (value instanceof Boolean || value instanceof Number) {
-			return value.toString();
-		}
-		final var str = value.toString();
-		if (needsQuoting(str)) {
-			return "\"" + str.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-		}
-		return str;
-	}
-
-	private static boolean needsQuoting(final String value) {
-		if (value.isEmpty()) {
-			return true;
-		}
-		if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)
-				|| "null".equalsIgnoreCase(value) || "~".equals(value)) {
-			return true;
-		}
-		for (final char c : value.toCharArray()) {
-			if (c == ':' || c == '#' || c == '[' || c == ']' || c == '{' || c == '}'
-					|| c == ',' || c == '&' || c == '*' || c == '!' || c == '|'
-					|| c == '>' || c == '\'' || c == '"' || c == '%' || c == '@'
-					|| c == '`') {
-				return true;
-			}
-		}
-		final char first = value.charAt(0);
-        return first == '-' || first == '?' || first == ' ';
-    }
 }

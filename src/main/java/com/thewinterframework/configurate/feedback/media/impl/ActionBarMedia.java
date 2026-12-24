@@ -11,7 +11,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
 import java.lang.reflect.Type;
-import java.util.Objects;
+import java.util.Locale;
 
 public record ActionBarMedia(String message) implements FeedbackMedia {
 
@@ -27,8 +27,8 @@ public record ActionBarMedia(String message) implements FeedbackMedia {
 
     public static class ActionBarMediaSerializer implements TypeSerializer<FeedbackMedia> {
         @Override
-        public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) {
-            return new ActionBarMedia(Objects.requireNonNull(node.node("message").getString()));
+        public FeedbackMedia deserialize(final Type type, final ConfigurationNode node) throws SerializationException {
+            return new ActionBarMedia(MediaValues.required(node, "message"));
         }
 
         @Override
@@ -37,7 +37,7 @@ public record ActionBarMedia(String message) implements FeedbackMedia {
                 throw new SerializationException("Invalid media type");
             }
 
-            node.node("type").set(MediaType.ACTIONBAR.name().toLowerCase());
+            node.node("type").set(MediaType.ACTIONBAR.name().toLowerCase(Locale.ROOT));
             node.node("message").set(message1);
         }
     }
